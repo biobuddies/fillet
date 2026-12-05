@@ -24,12 +24,13 @@ mise build
 adb install build/fillet.apk
 ```
 
-Then open Fillet, which asks Android to make it the autofill service. Chrome also needs Settings,
+Then run `adb shell am start -n es.biobuddi.fillet/.EnableActivity`, which offers to make Fillet
+the autofill service. Chrome also needs Settings,
 Autofill services, Autofill using another service.
 
 ## Places
 
-A second launcher entry announces nearby places as now-playing media: title, then artist after
+Opening Fillet announces nearby places as now-playing media: title, then artist after
 `^`, `>`, `v`, or `<` (ahead, right, behind, left), then album. Lock screens, watches, and
 Bluetooth car displays show it. Each place holds at least 10 seconds, then rests 2 minutes so
 others get turns; picks favor where you will be in 5 seconds. Pause or stop from any media
