@@ -47,3 +47,7 @@ Bring a CSV by pasting, opening a file, or Google Sheets' Share and export, Send
 
 Fillet keeps the CSV and located coordinates on the phone; Geocoder searches near your last
 location.
+
+The Places screen lists recent events, newest first: startup checks, imports, addresses Geocoder
+could not locate, GPS fixes every 30 seconds, places shown, and crashes. Share diagnostics sends
+the log as text.

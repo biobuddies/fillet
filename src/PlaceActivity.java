@@ -4,6 +4,7 @@ import android.Manifest;
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Typeface;
 import android.location.Address;
 import android.location.Geocoder;
 import android.location.LocationManager;
@@ -23,6 +24,8 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -86,11 +89,25 @@ public class PlaceActivity extends Activity {
         }
     }
 
+    private final Runnable refresh = this::refresh;
+    private TextView diagnostics;
     private TextView status;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        Diagnostics.catchCrashes(this);
+        Diagnostics.log(
+            this,
+            "Opened; Geocoder " +
+                (Geocoder.isPresent() ? "present" : "missing") +
+                ", GPS " +
+                (getSystemService(LocationManager.class).isProviderEnabled(
+                    LocationManager.GPS_PROVIDER
+                )
+                    ? "on"
+                    : "off")
+        );
         requestPermissions(new String[] { Manifest.permission.ACCESS_FINE_LOCATION }, 0);
         status = new TextView(this);
         var paste = new EditText(this);
@@ -128,6 +145,22 @@ public class PlaceActivity extends Activity {
             button("Start", () -> startForegroundService(new Intent(this, PlaceService.class)))
         );
         layout.addView(button("Stop", () -> stopService(new Intent(this, PlaceService.class))));
+        layout.addView(
+            button("Share diagnostics", () ->
+                startActivity(
+                    Intent.createChooser(
+                        new Intent(Intent.ACTION_SEND)
+                            .setType("text/plain")
+                            .putExtra(Intent.EXTRA_TEXT, String.join("\n", Diagnostics.read(this))),
+                        "Share diagnostics"
+                    )
+                )
+            )
+        );
+        diagnostics = new TextView(this);
+        diagnostics.setTextIsSelectable(true);
+        diagnostics.setTypeface(Typeface.MONOSPACE);
+        layout.addView(diagnostics);
         var scroll = new ScrollView(this);
         scroll.setFillViewport(true);
         scroll.addView(layout);
@@ -135,6 +168,34 @@ public class PlaceActivity extends Activity {
         Optional.ofNullable(
             getIntent().<Uri>getParcelableExtra(Intent.EXTRA_STREAM, Uri.class)
         ).ifPresentOrElse(this::load, () -> load(read(this)));
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int request, String[] permissions, int[] results) {
+        Diagnostics.log(
+            this,
+            "Location permission " + (results.length > 0 && results[0] == 0 ? "granted" : "denied")
+        );
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        refresh();
+    }
+
+    @Override
+    protected void onPause() {
+        diagnostics.removeCallbacks(refresh);
+        super.onPause();
+    }
+
+    /** Newest events first, refreshed every second while visible. */
+    private void refresh() {
+        var lines = new ArrayList<>(Diagnostics.read(this));
+        Collections.reverse(lines);
+        diagnostics.setText(String.join("\n", lines.subList(0, Math.min(30, lines.size()))));
+        diagnostics.postDelayed(refresh, 1000); // milliseconds
     }
 
     private Button button(String label, Runnable action) {
@@ -171,6 +232,7 @@ public class PlaceActivity extends Activity {
         }
         var rows = Csv.parse(csv);
         var located = located(this);
+        Diagnostics.log(this, "Loaded " + rows.size() + " rows");
         locate(
             rows,
             rows
@@ -196,6 +258,7 @@ public class PlaceActivity extends Activity {
             )
         );
         if (index == missing.size()) {
+            Diagnostics.log(this, count + " of " + rows.size() + " located");
             return;
         }
         var near =
@@ -217,7 +280,9 @@ public class PlaceActivity extends Activity {
             new Geocoder.GeocodeListener() {
                 @Override
                 public void onGeocode(List<Address> results) {
-                    if (!results.isEmpty()) {
+                    if (results.isEmpty()) {
+                        Diagnostics.log(PlaceActivity.this, "No match: " + missing.get(index));
+                    } else {
                         locate(PlaceActivity.this, missing.get(index), results.get(0));
                     }
                     locate(rows, missing, index + 1);
@@ -225,6 +290,10 @@ public class PlaceActivity extends Activity {
 
                 @Override
                 public void onError(String message) {
+                    Diagnostics.log(
+                        PlaceActivity.this,
+                        "Geocoder error: " + missing.get(index) + ": " + message
+                    );
                     locate(rows, missing, index + 1);
                 }
             }
