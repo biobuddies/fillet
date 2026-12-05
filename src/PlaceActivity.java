@@ -4,6 +4,7 @@ import android.Manifest;
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.graphics.Typeface;
 import android.location.Address;
 import android.location.Geocoder;
@@ -97,9 +98,17 @@ public class PlaceActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         Diagnostics.catchCrashes(this);
+        String version;
+        try {
+            version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (PackageManager.NameNotFoundException exception) {
+            version = exception.toString();
+        }
         Diagnostics.log(
             this,
-            "Opened; Geocoder " +
+            "Opened " +
+                version +
+                "; Geocoder " +
                 (Geocoder.isPresent() ? "present" : "missing") +
                 ", GPS " +
                 (getSystemService(LocationManager.class).isProviderEnabled(
@@ -123,6 +132,9 @@ public class PlaceActivity extends Activity {
             view.setPadding(bars.left + 48, bars.top + 48, bars.right + 48, bars.bottom + 48); // px
             return WindowInsets.CONSUMED;
         });
+        var heading = new TextView(this);
+        heading.setText("Fillet " + version);
+        layout.addView(heading);
         layout.addView(status);
         layout.addView(paste);
         layout.addView(button("Import pasted CSV", () -> load(paste.getText().toString())));
