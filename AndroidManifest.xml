@@ -8,12 +8,6 @@
     <uses-permission android:name='android.permission.FOREGROUND_SERVICE_LOCATION' />
     <uses-permission android:name='android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK' />
     <application android:label='Fillet'>
-        <activity android:exported='true' android:name='.EnableActivity'>
-            <intent-filter>
-                <action android:name='android.intent.action.MAIN' />
-                <category android:name='android.intent.category.LAUNCHER' />
-            </intent-filter>
-        </activity>
         <activity
             android:exported='true'
             android:label='Places'
@@ -29,6 +23,12 @@
                 <category android:name='android.intent.category.DEFAULT' />
                 <data android:mimeType='text/comma-separated-values' />
                 <data android:mimeType='text/csv' />
+            </intent-filter>
+        </activity>
+        <activity android:exported='true' android:name='.EnableActivity'>
+            <intent-filter>
+                <action android:name='android.intent.action.MAIN' />
+                <category android:name='android.intent.category.LAUNCHER' />
             </intent-filter>
         </activity>
         <service
