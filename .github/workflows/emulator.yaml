@@ -1,0 +1,43 @@
+jobs:
+    screenshot:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v7
+            - uses: jdx/mise-action@v4
+              with:
+                  experimental: true
+                  log_level: error
+            - run: mise build
+            # Hosted runners expose /dev/kvm only to root by default
+            - run: |
+                  echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+                      | sudo tee /etc/udev/rules.d/99-kvm.rules
+                  sudo udevadm control --reload-rules
+                  sudo udevadm trigger --name-match=kvm
+            - uses: reactivecircus/android-emulator-runner@v2
+              with:
+                  api-level: 36
+                  arch: x86_64
+                  script: |
+                      adb install build/fillet.apk
+                      adb shell pm grant es.biobuddi.fillet android.permission.ACCESS_FINE_LOCATION
+                      adb shell am start -W -n es.biobuddi.fillet/.PlaceActivity
+                      sleep 5
+                      adb exec-out screencap -p > places.png
+                      adb shell am start -W -n es.biobuddi.fillet/.EnableActivity
+                      sleep 5
+                      adb exec-out screencap -p > fillet.png
+                      adb logcat -d > logcat.txt
+                  target: google_apis
+            - if: always()
+              uses: actions/upload-artifact@v4
+              with:
+                  name: emulator
+                  path: |
+                      fillet.png
+                      logcat.txt
+                      places.png
+
+on: # yamllint disable-line rule:truthy
+    push:
+        branches: [emulator-screenshot]
