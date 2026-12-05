@@ -149,6 +149,12 @@ public class PlaceService extends Service implements LocationListener {
                 place.arrow(latitude, longitude, heading) + " " + place.artist(),
                 place.album()
             );
+        } else {
+            show(
+                "Places",
+                places.size() + " located",
+                "GPS on, none within " + (int) Picker.RANGE + " m"
+            );
         }
     }
 
