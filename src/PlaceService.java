@@ -25,7 +25,9 @@ public class PlaceService extends Service implements LocationListener {
     private final Picker picker = new Picker();
     private double heading; // degrees clockwise of north
     private List<Place> places;
+    private Instant logged = Instant.MIN;
     private String playing = "";
+    private String shown = "";
     private MediaSession session;
     // Bluetooth and Android Auto follow the session whose app is producing audio
     private AudioTrack silence;
@@ -40,17 +42,21 @@ public class PlaceService extends Service implements LocationListener {
         if (session != null) {
             return START_NOT_STICKY;
         }
+        Diagnostics.catchCrashes(this);
         places = Place.from(Csv.parse(PlaceActivity.read(this)), PlaceActivity.located(this));
+        Diagnostics.log(this, "Started with " + places.size() + " located places");
         session = new MediaSession(this, "Places");
         session.setCallback(
             new MediaSession.Callback() {
                 @Override
                 public void onPause() {
+                    Diagnostics.log(PlaceService.this, "Paused by media control");
                     stopSelf();
                 }
 
                 @Override
                 public void onStop() {
+                    Diagnostics.log(PlaceService.this, "Stopped by media control");
                     stopSelf();
                 }
             }
@@ -93,6 +99,11 @@ public class PlaceService extends Service implements LocationListener {
         silence.write(new short[samples], 0, samples);
         silence.setLoopPoints(0, samples, -1);
         silence.play();
+        Diagnostics.log(
+            this,
+            "Silent audio " +
+                (silence.getPlayState() == AudioTrack.PLAYSTATE_PLAYING ? "playing" : "not playing")
+        );
         getSystemService(LocationManager.class).requestLocationUpdates(
             LocationManager.GPS_PROVIDER,
             1000, // milliseconds
@@ -110,6 +121,20 @@ public class PlaceService extends Service implements LocationListener {
         }
         var latitude = location.getLatitude();
         var longitude = location.getLongitude();
+        if (Instant.now().isAfter(logged.plusSeconds(30))) {
+            logged = Instant.now();
+            Diagnostics.log(
+                this,
+                String.format(
+                    "GPS %.5f,%.5f ±%.0f m, %.1f m/s, heading %.0f°",
+                    latitude,
+                    longitude,
+                    location.getAccuracy(),
+                    location.getSpeed(),
+                    heading
+                )
+            );
+        }
         var place = picker.pick(
             places,
             latitude,
@@ -128,6 +153,10 @@ public class PlaceService extends Service implements LocationListener {
     }
 
     private void show(String title, String artist, String album) {
+        if (!shown.equals(title)) {
+            shown = title;
+            Diagnostics.log(this, "Showing " + title + " | " + artist);
+        }
         if (!playing.equals(title + artist + album)) {
             playing = title + artist + album;
             session.setMetadata(
@@ -142,6 +171,7 @@ public class PlaceService extends Service implements LocationListener {
 
     @Override
     public void onDestroy() {
+        Diagnostics.log(this, "Stopped");
         if (session != null) {
             getSystemService(LocationManager.class).removeUpdates(this);
             silence.release();
