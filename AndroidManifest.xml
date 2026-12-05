@@ -10,7 +10,6 @@
     <application android:label='Fillet'>
         <activity
             android:exported='true'
-            android:label='Places'
             android:name='.PlaceActivity'
             android:theme='@android:style/Theme.DeviceDefault.NoActionBar'
         >
@@ -25,12 +24,9 @@
                 <data android:mimeType='text/csv' />
             </intent-filter>
         </activity>
-        <activity android:exported='true' android:name='.EnableActivity'>
-            <intent-filter>
-                <action android:name='android.intent.action.MAIN' />
-                <category android:name='android.intent.category.LAUNCHER' />
-            </intent-filter>
-        </activity>
+        <!-- Hidden from the launcher until autofill matures; adb shell am start -n
+             es.biobuddi.fillet/.EnableActivity -->
+        <activity android:exported='true' android:name='.EnableActivity' />
         <service
             android:exported='false'
             android:foregroundServiceType='location|mediaPlayback'
