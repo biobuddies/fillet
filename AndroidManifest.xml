@@ -3,6 +3,10 @@
     xmlns:android='http://schemas.android.com/apk/res/android'
     package='es.biobuddi.fillet'
 >
+    <uses-permission android:name='android.permission.ACCESS_FINE_LOCATION' />
+    <uses-permission android:name='android.permission.FOREGROUND_SERVICE' />
+    <uses-permission android:name='android.permission.FOREGROUND_SERVICE_LOCATION' />
+    <uses-permission android:name='android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK' />
     <application android:label='Fillet'>
         <activity android:exported='true' android:name='.EnableActivity'>
             <intent-filter>
@@ -10,6 +14,28 @@
                 <category android:name='android.intent.category.LAUNCHER' />
             </intent-filter>
         </activity>
+        <activity
+            android:exported='true'
+            android:label='Places'
+            android:name='.PlaceActivity'
+            android:theme='@android:style/Theme.DeviceDefault.NoActionBar'
+        >
+            <intent-filter>
+                <action android:name='android.intent.action.MAIN' />
+                <category android:name='android.intent.category.LAUNCHER' />
+            </intent-filter>
+            <intent-filter>
+                <action android:name='android.intent.action.SEND' />
+                <category android:name='android.intent.category.DEFAULT' />
+                <data android:mimeType='text/comma-separated-values' />
+                <data android:mimeType='text/csv' />
+            </intent-filter>
+        </activity>
+        <service
+            android:exported='false'
+            android:foregroundServiceType='location|mediaPlayback'
+            android:name='.PlaceService'
+        />
         <service
             android:exported='true'
             android:label='Fillet'
