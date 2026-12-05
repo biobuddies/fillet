@@ -21,20 +21,20 @@ run = '''
 #!/usr/bin/env bash
 set -o errexit -o nounset -o pipefail
 rm -rf build
-mkdir -p build/classes ~/.android
+mkdir -p build/classes
 "$ANDROID_BUILD_TOOLS/aapt2" compile --dir res -o build/resources.zip
 "$ANDROID_BUILD_TOOLS/aapt2" link build/resources.zip -I "$ANDROID_JAR" \
     --manifest AndroidManifest.xml --min-sdk-version 33 --target-sdk-version 36 \
-    --version-code 1 --version-name 0 -o build/unsigned.apk
+    --version-code $(( $(date +%s) / 60 )) \
+    --version-name "$(echo $(mise tabr) $(mise giha | cut -c1-7))" \
+    -o build/unsigned.apk
 javac -classpath "$ANDROID_JAR" -d build/classes --release 17 $(find src -name '*.java')
 "$ANDROID_BUILD_TOOLS/d8" --lib "$ANDROID_JAR" --min-api 33 --output build \
     $(find build/classes -name '*.class')
 (cd build && zip -q unsigned.apk classes.dex)
 "$ANDROID_BUILD_TOOLS/zipalign" -f 4 build/unsigned.apk build/aligned.apk
-[[ -f ~/.android/debug.keystore ]] || keytool -genkeypair -alias androiddebugkey \
-    -dname 'CN=Android Debug,O=Android,C=US' -keyalg RSA -keypass android \
-    -keystore ~/.android/debug.keystore -storepass android -validity 10000
-"$ANDROID_BUILD_TOOLS/apksigner" sign --ks ~/.android/debug.keystore --ks-pass pass:android \
+# Committed so every build, local or CI, signs alike and installs as an upgrade
+"$ANDROID_BUILD_TOOLS/apksigner" sign --ks debug.keystore --ks-pass pass:android \
     --out build/fillet.apk build/aligned.apk
 '''
 
