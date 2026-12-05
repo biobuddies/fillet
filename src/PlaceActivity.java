@@ -1,0 +1,218 @@
+package es.biobuddi.fillet;
+
+import android.Manifest;
+import android.app.Activity;
+import android.content.Context;
+import android.content.Intent;
+import android.location.Address;
+import android.location.Geocoder;
+import android.location.LocationManager;
+import android.net.Uri;
+import android.os.Bundle;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Properties;
+import java.util.stream.Collectors;
+
+/** Import places from a pasted, picked, or shared CSV; locate them; start or stop announcing. */
+public class PlaceActivity extends Activity {
+
+    static String read(Context context) {
+        try {
+            var file = new File(context.getFilesDir(), "places.csv");
+            return file.exists() ? Files.readString(file.toPath()) : "";
+        } catch (IOException exception) {
+            throw new UncheckedIOException(exception);
+        }
+    }
+
+    /** Addresses already located by Geocoder, to latitude and longitude. */
+    static synchronized Map<String, double[]> located(Context context) {
+        var properties = new Properties();
+        try (
+            var stream = new FileInputStream(new File(context.getFilesDir(), "located.properties"))
+        ) {
+            properties.load(stream);
+        } catch (IOException exception) {
+            return Map.of();
+        }
+        return properties
+            .stringPropertyNames()
+            .stream()
+            .collect(
+                Collectors.toMap(
+                    address -> address,
+                    address ->
+                        List.of(properties.getProperty(address).split(","))
+                            .stream()
+                            .mapToDouble(Double::parseDouble)
+                            .toArray()
+                )
+            );
+    }
+
+    static synchronized void locate(Context context, String address, Address result) {
+        var properties = new Properties();
+        var file = new File(context.getFilesDir(), "located.properties");
+        try {
+            if (file.exists()) {
+                try (var stream = new FileInputStream(file)) {
+                    properties.load(stream);
+                }
+            }
+            properties.setProperty(address, result.getLatitude() + "," + result.getLongitude());
+            try (var stream = new FileOutputStream(file)) {
+                properties.store(stream, null);
+            }
+        } catch (IOException exception) {
+            throw new UncheckedIOException(exception);
+        }
+    }
+
+    private TextView status;
+
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        requestPermissions(new String[] { Manifest.permission.ACCESS_FINE_LOCATION }, 0);
+        status = new TextView(this);
+        var paste = new EditText(this);
+        paste.setHint("Paste CSV with Title, Artist, Album, and Latitude and Longitude or Address");
+        paste.setMinLines(4);
+        var layout = new LinearLayout(this);
+        layout.setOrientation(LinearLayout.VERTICAL);
+        layout.setPadding(48, 48, 48, 48); // px
+        layout.addView(status);
+        layout.addView(paste);
+        layout.addView(button("Import pasted CSV", () -> load(paste.getText().toString())));
+        layout.addView(
+            button("Open CSV file", () ->
+                startActivityForResult(
+                    new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                        .addCategory(Intent.CATEGORY_OPENABLE)
+                        .setType("*/*")
+                        .putExtra(Intent.EXTRA_MIME_TYPES, new String[] {
+                            "text/csv",
+                            "text/comma-separated-values",
+                            "text/plain",
+                        }),
+                    0
+                )
+            )
+        );
+        layout.addView(
+            button("Start", () -> startForegroundService(new Intent(this, PlaceService.class)))
+        );
+        layout.addView(button("Stop", () -> stopService(new Intent(this, PlaceService.class))));
+        var scroll = new ScrollView(this);
+        scroll.addView(layout);
+        setContentView(scroll);
+        Optional.ofNullable(
+            getIntent().<Uri>getParcelableExtra(Intent.EXTRA_STREAM, Uri.class)
+        ).ifPresentOrElse(this::load, () -> load(read(this)));
+    }
+
+    private Button button(String label, Runnable action) {
+        var button = new Button(this);
+        button.setText(label);
+        button.setOnClickListener(view -> action.run());
+        return button;
+    }
+
+    @Override
+    protected void onActivityResult(int request, int result, Intent data) {
+        if (result == RESULT_OK) {
+            load(data.getData());
+        }
+    }
+
+    private void load(Uri uri) {
+        try (var stream = getContentResolver().openInputStream(uri)) {
+            load(new String(stream.readAllBytes(), StandardCharsets.UTF_8));
+        } catch (IOException exception) {
+            status.setText(exception.toString());
+        }
+    }
+
+    private void load(String csv) {
+        try {
+            Files.writeString(new File(getFilesDir(), "places.csv").toPath(), csv);
+        } catch (IOException exception) {
+            status.setText(exception.toString());
+            return;
+        }
+        var rows = Csv.parse(csv);
+        var located = located(this);
+        locate(
+            rows,
+            rows
+                .stream()
+                .map(Place::address)
+                .filter(address -> !located.containsKey(address))
+                .distinct()
+                .toList(),
+            0
+        );
+    }
+
+    /** Geocode one address at a time, biased to within about 20 km of the last fix. */
+    private void locate(List<Map<String, String>> rows, List<String> missing, int index) {
+        var count = Place.from(rows, located(this)).size();
+        status.post(() ->
+            status.setText(
+                count +
+                    " of " +
+                    rows.size() +
+                    " located" +
+                    (index < missing.size() ? ", locating " + missing.get(index) : "")
+            )
+        );
+        if (index == missing.size()) {
+            return;
+        }
+        var near =
+            checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == 0
+                ? getSystemService(LocationManager.class).getLastKnownLocation(
+                      LocationManager.FUSED_PROVIDER
+                  )
+                : null;
+        var degrees = near == null ? 180 : 0.2;
+        var latitude = near == null ? 0 : near.getLatitude();
+        var longitude = near == null ? 0 : near.getLongitude();
+        new Geocoder(this).getFromLocationName(
+            missing.get(index),
+            1,
+            Math.max(latitude - degrees, -90),
+            longitude - degrees,
+            Math.min(latitude + degrees, 90),
+            longitude + degrees,
+            new Geocoder.GeocodeListener() {
+                @Override
+                public void onGeocode(List<Address> results) {
+                    if (!results.isEmpty()) {
+                        locate(PlaceActivity.this, missing.get(index), results.get(0));
+                    }
+                    locate(rows, missing, index + 1);
+                }
+
+                @Override
+                public void onError(String message) {
+                    locate(rows, missing, index + 1);
+                }
+            }
+        );
+    }
+}
