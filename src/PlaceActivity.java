@@ -2,6 +2,8 @@ package es.biobuddi.fillet;
 
 import android.Manifest;
 import android.app.Activity;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -157,6 +159,16 @@ public class PlaceActivity extends Activity {
             button("Start", () -> startForegroundService(new Intent(this, PlaceService.class)))
         );
         layout.addView(button("Stop", () -> stopService(new Intent(this, PlaceService.class))));
+        layout.addView(
+            button("Copy diagnostics", () ->
+                getSystemService(ClipboardManager.class).setPrimaryClip(
+                    ClipData.newPlainText(
+                        "Fillet diagnostics",
+                        String.join("\n", Diagnostics.read(this))
+                    )
+                )
+            )
+        );
         layout.addView(
             button("Share diagnostics", () ->
                 startActivity(
