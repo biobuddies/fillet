@@ -112,7 +112,8 @@ wait_until() {
 booted() { [[ $(adb shell getprop sys.boot_completed 2>/dev/null) == 1 ]]; }
 # UI Automator reads the accessibility tree, as screen readers do
 greeted() {
-    adb exec-out uiautomator dump /dev/tty | grep -o 'text="Hello, world!&#10;[^"]* on android"'
+    adb exec-out uiautomator dump /dev/tty | tee build/window.xml \
+        | grep -o 'text="Hello, world!&#10;[^"]* on android"'
 }
 if ! adb get-state >/dev/null 2>&1; then
     avd=${ANDROID_AVD_HOME:-$HOME/.android/avd}
