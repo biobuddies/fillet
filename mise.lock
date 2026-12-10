@@ -26,3 +26,53 @@ url = "https://dl.google.com/android/cli/1.0.16500706/darwin_x86_64/android"
 [tools.android-cli."platforms.windows-x64"]
 checksum = "sha256:310da5938016bea43dd617806a4fac16f97303a890f7586f392ac0f9a897a175"
 url = "https://dl.google.com/android/cli/1.0.16500706/windows_x86_64/android.exe"
+
+[[tools."http:cpython-android-aarch64"]]
+version = "3.15.3"
+backend = "http:cpython-android-aarch64"
+specifiers = ["3.15.3"]
+
+[tools."http:cpython-android-aarch64"."platforms.linux-x64"]
+checksum = "blake3:d1f3411861be3c96ad800fa897f9aa0654714517f8e2c455c501aec9d778d288"
+url = "https://www.python.org/ftp/python/3.15.3/python-3.15.3-aarch64-linux-android.tar.gz"
+
+[tools."http:cpython-android-aarch64"."platforms.linux-x64-musl"]
+checksum = "sha256:d15c5fd798d5e159754a75ac7a20af3915a6204f2afa49fbc82b49eb367dbdeb"
+url = "https://www.python.org/ftp/python/3.15.3/python-3.15.3-aarch64-linux-android.tar.gz"
+
+[tools."http:cpython-android-aarch64"."platforms.macos-arm64"]
+checksum = "sha256:d15c5fd798d5e159754a75ac7a20af3915a6204f2afa49fbc82b49eb367dbdeb"
+url = "https://www.python.org/ftp/python/3.15.3/python-3.15.3-aarch64-linux-android.tar.gz"
+
+[tools."http:cpython-android-aarch64"."platforms.macos-x64"]
+checksum = "sha256:d15c5fd798d5e159754a75ac7a20af3915a6204f2afa49fbc82b49eb367dbdeb"
+url = "https://www.python.org/ftp/python/3.15.3/python-3.15.3-aarch64-linux-android.tar.gz"
+
+[tools."http:cpython-android-aarch64"."platforms.windows-x64"]
+checksum = "sha256:d15c5fd798d5e159754a75ac7a20af3915a6204f2afa49fbc82b49eb367dbdeb"
+url = "https://www.python.org/ftp/python/3.15.3/python-3.15.3-aarch64-linux-android.tar.gz"
+
+[[tools."http:cpython-android-x86_64"]]
+version = "3.15.3"
+backend = "http:cpython-android-x86_64"
+specifiers = ["3.15.3"]
+
+[tools."http:cpython-android-x86_64"."platforms.linux-x64"]
+checksum = "blake3:275fda035814c42befb19baf845e7a98d8caa88cfc385dab6f0a5a6fd4a9d308"
+url = "https://www.python.org/ftp/python/3.15.3/python-3.15.3-x86_64-linux-android.tar.gz"
+
+[tools."http:cpython-android-x86_64"."platforms.linux-x64-musl"]
+checksum = "sha256:afa3a725a5ac5855b266d2da4e81b83971dcd85a064c42c5409943c2827d3350"
+url = "https://www.python.org/ftp/python/3.15.3/python-3.15.3-x86_64-linux-android.tar.gz"
+
+[tools."http:cpython-android-x86_64"."platforms.macos-arm64"]
+checksum = "sha256:afa3a725a5ac5855b266d2da4e81b83971dcd85a064c42c5409943c2827d3350"
+url = "https://www.python.org/ftp/python/3.15.3/python-3.15.3-x86_64-linux-android.tar.gz"
+
+[tools."http:cpython-android-x86_64"."platforms.macos-x64"]
+checksum = "sha256:afa3a725a5ac5855b266d2da4e81b83971dcd85a064c42c5409943c2827d3350"
+url = "https://www.python.org/ftp/python/3.15.3/python-3.15.3-x86_64-linux-android.tar.gz"
+
+[tools."http:cpython-android-x86_64"."platforms.windows-x64"]
+checksum = "sha256:afa3a725a5ac5855b266d2da4e81b83971dcd85a064c42c5409943c2827d3350"
+url = "https://www.python.org/ftp/python/3.15.3/python-3.15.3-x86_64-linux-android.tar.gz"
