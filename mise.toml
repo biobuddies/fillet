@@ -3,6 +3,7 @@
 ANDROID_HOME = "{{ get_env(name='ANDROID_HOME', default=env.HOME ~ '/.local/share/android-sdk') }}"
 ANDROID_BUILD_TOOLS = '{{ env.ANDROID_HOME }}/build-tools/36.1.0'
 ANDROID_JAR = '{{ env.ANDROID_HOME }}/platforms/android-36/android.jar'
+ANDROID_NDK = '{{ env.ANDROID_HOME }}/ndk/30.0.16248370'
 
 [tasks.android-sdk]
 # GitHub Actions runners preinstall the SDK
@@ -23,6 +24,7 @@ set -o errexit -o nounset -o pipefail
 rm -rf build
 mkdir -p build/classes ~/.android
 "$ANDROID_BUILD_TOOLS/aapt2" compile --dir res -o build/resources.zip
+# dup :78 tasks.felipy-build
 "$ANDROID_BUILD_TOOLS/aapt2" link build/resources.zip -I "$ANDROID_JAR" \
     --manifest AndroidManifest.xml --min-sdk-version 33 --target-sdk-version 36 \
     --version-code 1 --version-name 0 -o build/unsigned.apk
@@ -49,6 +51,92 @@ gh release view "$tabr" >/dev/null 2>&1 \
 gh release upload "$tabr" build/fillet.apk --clobber
 '''
 
+[tasks.felipy-build]
+depends = ['android-sdk']
+dir = 'felipy'
+run = '''
+#!/usr/bin/env bash
+set -o errexit -o nounset -o pipefail
+[[ -d $ANDROID_NDK ]] || android --sdk="$ANDROID_HOME" sdk install "ndk/${ANDROID_NDK##*/}"
+rm -rf build
+mkdir -p build/apk/assets/lib build/classes ~/.android
+cp felipy.py build/apk/assets
+declare -A abis=([aarch64]=arm64-v8a [x86_64]=x86_64)
+toolchain=$ANDROID_NDK/toolchains/llvm/prebuilt/$(uname -s | tr A-Z a-z)-x86_64/bin
+for arch in "${!abis[@]}"; do
+    home=$(mise where "http:cpython-android-$arch")
+    minor=$(basename "${home%.*}")
+    mkdir -p "build/apk/lib/${abis[$arch]}"
+    cp "$home/prefix/lib/libpython$minor.so" "build/apk/lib/${abis[$arch]}"
+    "$toolchain/$arch-linux-android33-clang" felipy.c -I"$home/prefix/include/python$minor" \
+        -L"$home/prefix/lib" -lpython"$minor" \
+        -o "build/apk/lib/${abis[$arch]}/libfelipy.so" -shared -Wall -Werror
+done
+# Architecture-independent besides unused sysconfig data
+ln -s "$home/prefix/lib/python$minor" build/apk/assets/lib
+# dup :28 tasks.build
+"$ANDROID_BUILD_TOOLS/aapt2" link -I "$ANDROID_JAR" --manifest AndroidManifest.xml \
+    --min-sdk-version 33 --target-sdk-version 36 --version-code 1 --version-name 0 \
+    -o build/unsigned.apk
+javac -classpath "$ANDROID_JAR" -d build/classes --release 17 MainActivity.java
+"$ANDROID_BUILD_TOOLS/d8" --lib "$ANDROID_JAR" --min-api 33 --output build/apk \
+    $(find build/classes -name '*.class')
+# Store uncompressed: zlib is an extension module, and Android maps libraries in place
+(cd build/apk && zip -0 -q -r ../unsigned.apk . -x '*/__pycache__/*' \
+    "assets/lib/python$minor/"{ensurepip,idlelib,lib-dynload,test,tkinter,turtledemo}'/*')
+rm -r build/apk # Else pytest collects the linked standard library's tests
+"$ANDROID_BUILD_TOOLS/zipalign" -f -P 16 4 build/unsigned.apk build/aligned.apk
+[[ -f ~/.android/debug.keystore ]] || keytool -genkeypair -alias androiddebugkey \
+    -dname 'CN=Android Debug,O=Android,C=US' -keyalg RSA -keypass android \
+    -keystore ~/.android/debug.keystore -storepass android -validity 10000
+"$ANDROID_BUILD_TOOLS/apksigner" sign --ks ~/.android/debug.keystore --ks-pass pass:android \
+    --out build/felipy.apk build/aligned.apk
+'''
+
+[tasks.felipy-test]
+depends = ['felipy-build']
+dir = 'felipy'
+run = '''
+#!/usr/bin/env bash
+set -o errexit -o nounset -o pipefail
+PATH=$ANDROID_HOME/platform-tools:$PATH
+image=system-images/android-36/aosp_atd/x86_64
+[[ -x $ANDROID_HOME/emulator/emulator && -d $ANDROID_HOME/$image ]] \
+    || android --sdk="$ANDROID_HOME" sdk install emulator platform-tools "$image"
+wait_until() {
+    until "$1"; do
+        ((SECONDS < 1800)) || { echo "Timed out: $1" >&2; exit 1; }
+        sleep 5
+    done
+}
+booted() { [[ $(adb shell getprop sys.boot_completed 2>/dev/null) == 1 ]]; }
+# UI Automator reads the accessibility tree, as screen readers do
+greeted() {
+    adb exec-out uiautomator dump /dev/tty | grep -o 'text="Hello, world!&#10;[^"]* on android"'
+}
+if ! adb get-state >/dev/null 2>&1; then
+    avd=${ANDROID_AVD_HOME:-$HOME/.android/avd}
+    mkdir -p "$avd/felipy.avd"
+    printf 'path=%s\n' "$avd/felipy.avd" >"$avd/felipy.ini"
+    printf '%s\n' abi.type=x86_64 hw.cpu.arch=x86_64 hw.lcd.density=160 hw.lcd.height=640 \
+        hw.lcd.width=360 hw.ramSize=2048 "image.sysdir.1=$image/" >"$avd/felipy.avd/config.ini"
+    # Software CPU emulation boots in about 15 minutes instead of 1
+    accel=auto
+    [[ -w /dev/kvm ]] || { accel=off; export ANDROID_I_WANT_MY_TCG=yes; }
+    "$ANDROID_HOME/emulator/emulator" -avd felipy -accel "$accel" -gpu swiftshader_indirect \
+        -no-audio -no-boot-anim -no-snapshot -no-window >build/emulator.log 2>&1 &
+    trap 'adb emu kill' EXIT
+fi
+wait_until booted
+adb shell setprop debug.hwui.drawing_enabled 1 # ATD images skip drawing
+adb shell settings put global hide_error_dialogs 1
+adb shell svc power stayon true
+adb install -r build/felipy.apk
+adb shell am start -S -n es.biobuddi.felipy/.MainActivity
+wait_until greeted
+adb exec-out screencap -p >build/screenshot.png
+'''
+
 # dup .config/mise.toml tasks.prettier-write; --plugin on the first command drops config plugins
 [tasks.prettier-write]
 run = [
@@ -70,3 +158,11 @@ find test -name '*.java' | sed -E 's,^test/,es.biobuddi.fillet.,; s,\.java$,,' \
 
 [tools]
 android-cli = 'latest'
+
+[tools.'http:cpython-android-aarch64']
+url = 'https://www.python.org/ftp/python/{{version}}/python-{{version}}-aarch64-linux-android.tar.gz'
+version = '3.15.3'
+
+[tools.'http:cpython-android-x86_64']
+url = 'https://www.python.org/ftp/python/{{version}}/python-{{version}}-x86_64-linux-android.tar.gz'
+version = '3.15.3'
