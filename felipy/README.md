@@ -12,5 +12,5 @@ CPython from python.org's [official Android release](https://docs.python.org/3/u
 
 ```bash
 mise felipy-build  # felipy/build/felipy.apk, arm64-v8a and x86_64
-mise felipy-test   # Emulate, read the greeting from the accessibility tree, take a screenshot
+mise felipy-test   # Emulate; save the accessibility tree as window.xml and a screenshot
 ```

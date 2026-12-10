@@ -1,0 +1,37 @@
+defaults:
+    run:
+        shell: bash --noprofile --norc -o errexit -o nounset -o pipefail -o xtrace {0}
+
+jobs:
+    felipy:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v7
+            - uses: jdx/mise-action@v4
+              with:
+                  experimental: true
+                  log_level: error
+            # Hosted runners expose /dev/kvm only to root by default
+            - run: |
+                  echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+                      | sudo tee /etc/udev/rules.d/99-kvm.rules
+                  sudo udevadm control --reload-rules
+                  sudo udevadm trigger --name-match=kvm
+            - run: mise felipy-test
+            - if: always()
+              uses: actions/upload-artifact@v4
+              with:
+                  name: felipy
+                  path: |
+                      felipy/build/emulator.log
+                      felipy/build/screenshot.png
+                      felipy/build/window.xml
+
+name: emulator
+
+on: # yamllint disable-line rule:truthy
+    pull_request:
+    workflow_dispatch:
+
+permissions:
+    contents: read
