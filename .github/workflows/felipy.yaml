@@ -3,6 +3,23 @@ defaults:
         shell: bash --noprofile --norc -o errexit -o nounset -o pipefail -o xtrace {0}
 
 jobs:
+    atl:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v7
+            - uses: jdx/mise-action@v4
+              with:
+                  experimental: true
+                  log_level: error
+            - run: mise felipy-atl-test
+            - if: always()
+              uses: actions/upload-artifact@v4
+              with:
+                  name: felipy-atl
+                  path: |
+                      felipy/build/atl.log
+                      felipy/build/atspi.txt
+                      felipy/build/weston.log
     emulator:
         runs-on: ubuntu-latest
         steps:

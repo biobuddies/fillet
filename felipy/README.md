@@ -11,6 +11,7 @@ CPython from python.org's [official Android release](https://docs.python.org/3/u
   `platform`, and other modules wrapping them fail to import
 
 ```bash
-mise felipy-build  # felipy/build/felipy.apk, arm64-v8a and x86_64
-mise felipy-test   # Emulate; save the accessibility tree as window.xml and a screenshot
+mise felipy-build     # felipy/build/felipy.apk, arm64-v8a and x86_64
+mise felipy-atl-test  # Run under Android Translation Layer; save the AT-SPI tree as atspi.txt
+mise felipy-test      # Emulate; save the accessibility tree as window.xml and a screenshot
 ```
