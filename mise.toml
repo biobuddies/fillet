@@ -93,6 +93,20 @@ rm -r build/apk # Else pytest collects the linked standard library's tests
     --out build/felipy.apk build/aligned.apk
 '''
 
+[tasks.felipy-atl-test]
+# Android Translation Layer runs APKs like Wine runs EXEs: seconds instead of an emulator's minutes
+depends = ['felipy-build']
+dir = 'felipy'
+run = '''
+#!/usr/bin/env bash
+set -o errexit -o nounset -o pipefail
+docker build atl --build-arg HTTPS_PROXY --network host \
+    ${SSL_CERT_FILE:+--secret "id=ca,src=$SSL_CERT_FILE"} --tag felipy-atl
+docker run --rm --volume "$PWD:/felipy" felipy-atl dbus-run-session sh /felipy/atl/run.sh \
+    | tee build/atspi.txt
+grep -F 'label Hello, world!\n\nPython' build/atspi.txt
+'''
+
 [tasks.felipy-test]
 depends = ['felipy-build']
 dir = 'felipy'
